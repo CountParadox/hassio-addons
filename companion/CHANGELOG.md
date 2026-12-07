@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.4
+
+- Companion [v5.1.4](https://github.com/bitfocus/companion/releases/tag/v5.1.4).
+
 ## 5.1.3-1
 
 - Added Home Assistant ingress: Companion can be opened inside Home Assistant,

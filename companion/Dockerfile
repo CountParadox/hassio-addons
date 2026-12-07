@@ -1,6 +1,6 @@
 # The add-on is the official Bitfocus Companion image with a small start script.
 # COMPANION_VERSION is bumped automatically by .github/workflows/update-companion.yml.
-ARG COMPANION_VERSION=v5.1.3
+ARG COMPANION_VERSION=v5.1.4
 FROM ghcr.io/bitfocus/companion/companion:${COMPANION_VERSION}
 
 # Home Assistant mounts the add-on's config folder as root.
