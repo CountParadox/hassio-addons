@@ -1,0 +1,9 @@
+.venv
+**/__pycache__
+**/*.pyc
+DOCS.md
+CHANGELOG.md
+config.yaml
+icon.png
+logo.png
+translations

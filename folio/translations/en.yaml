@@ -1,0 +1,38 @@
+configuration:
+  photos_folder:
+    name: Photos folder
+    description: >-
+      Folder your photos are read from when no SMB share is set. /media/folio is the "media" Samba share;
+      /share/... also works. Sub-folders become albums.
+  admin_password:
+    name: Admin password
+    description: >-
+      Optional. If set, it's always used for /admin and can't be changed in the web UI.
+      If empty, you choose a password the first time you open /admin.
+  scan_interval:
+    name: Scan interval (seconds)
+    description: How often to look for new, moved or deleted photos.
+  smb_share:
+    name: SMB share
+    description: >-
+      Optional. Load photos from a NAS or PC share, e.g. //192.168.1.10/photos or //nas/photos/portfolio
+      (a sub-folder is fine). When set, this is used instead of the photos folder.
+  smb_username:
+    name: SMB username
+    description: Leave empty for guest access.
+  smb_password:
+    name: SMB password
+  smb_domain:
+    name: SMB domain / workgroup
+    description: Usually empty. Some Windows and NAS setups need it, e.g. WORKGROUP.
+  smb_version:
+    name: SMB version
+    description: >-
+      "auto" tries the best version first, then older ones. Choose a specific version only if the log tells you to.
+  smb_read_only:
+    name: Mount share read-only
+    description: >-
+      Folio never changes your photos unless you upload, move or delete in the admin page.
+      Turn this on if you only want it to read from the share. Uploading, moving and deleting are then turned off.
+network:
+  8080/tcp: Portfolio website (point Nginx Proxy Manager at this port)

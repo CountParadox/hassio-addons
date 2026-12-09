@@ -1,0 +1,46 @@
+# Home Assistant add-on manifest
+name: Folio photo portfolio
+version: "1.2.0"
+slug: folio
+description: Self-hosted photography portfolio with 18+ blur, model credits, private share links and SMB photo shares
+url: https://github.com/CountParadox/hassio-addons/tree/master/folio
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+webui: "http://[HOST]:[PORT:8080]/admin"
+watchdog: "http://[HOST]:[PORT:8080]/healthz"
+ports:
+  8080/tcp: 8080
+map:
+  - type: media
+    read_only: false
+  - type: share
+    read_only: false
+# Needed only to mount an SMB share from inside the add-on (smb_share option).
+# Docker's default AppArmor profile blocks mounting, so AppArmor is turned off.
+privileged:
+  - SYS_ADMIN
+  - DAC_READ_SEARCH
+apparmor: false
+options:
+  photos_folder: /media/folio
+  admin_password: ""
+  scan_interval: 60
+  smb_share: ""
+  smb_username: ""
+  smb_password: ""
+  smb_domain: ""
+  smb_version: auto
+  smb_read_only: false
+schema:
+  photos_folder: str
+  admin_password: password?
+  scan_interval: int(10,3600)
+  smb_share: str?
+  smb_username: str?
+  smb_password: password?
+  smb_domain: str?
+  smb_version: list(auto|3.1.1|3.0|2.1|2.0|1.0)
+  smb_read_only: bool

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · {{ s.site_name }}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/site.css?v=4">
+<link rel="stylesheet" href="/static/css/admin.css?v=2">
+<style>:root{--accent: {{ s.accent }};}</style>
+</head>
+<body class="admin">
+<header class="a-top">
+  <a class="a-brand" href="/admin">{{ s.site_name }} <span>admin</span></a>
+  <nav class="a-tabs" id="a-tabs">
+    <button data-tab="photos">Photos</button>
+    <button data-tab="upload">Upload</button>
+    <button data-tab="models">Models</button>
+    <button data-tab="tags">Tags</button>
+    <button data-tab="albums">Albums</button>
+    <button data-tab="shares">Shares</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <div class="a-top-actions">
+    <a class="btn btn-sm" href="/" target="_blank">View site ↗</a>
+    <form method="post" action="/admin/logout"><button class="btn btn-sm">Log out</button></form>
+  </div>
+</header>
+{% if maintenance == "storage" %}
+<div class="a-banner a-banner-warn" role="status">
+  <strong>Your photos aren't reachable right now.</strong> {{ storage.reason }}
+  Visitors see a “back soon” page until they're back, and Folio keeps retrying by itself. Uploads, moves and deletes are paused.
+  <a href="/?preview=maintenance" target="_blank">See what visitors see ↗</a>
+</div>
+{% elif maintenance == "manual" %}
+<div class="a-banner" role="status">
+  <strong>Maintenance mode is on.</strong> Visitors see a “back soon” page; you still see the site while logged in.
+  Turn it off in <a href="#settings">Settings</a>. <a href="/?preview=maintenance" target="_blank">See what visitors see ↗</a>
+</div>
+{% endif %}
+<main class="a-main" id="a-main"></main>
+<div class="toast" id="toast" hidden></div>
+<script id="boot" type="application/json">{{ boot|tojson }}</script>
+<script src="/static/js/admin.js?v=4"></script>
+</body>
+</html>

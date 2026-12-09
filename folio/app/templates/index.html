@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ title }}</title>
+<meta name="description" content="{{ description }}">
+<meta name="theme-color" content="#0c0c0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ url }}">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">
+<meta name="twitter:card" content="summary_large_image">{% endif %}
+{% if s.allow_indexing != "1" %}<meta name="robots" content="noindex">{% endif %}
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/site.css?v=4">
+<style>:root{--accent: {{ s.accent }};}</style>
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <a class="site-name" href="/">{{ s.site_name }}</a>
+    {% if s.tagline %}<p class="tagline">{{ s.tagline }}</p>{% endif %}
+    {% if s.bio %}<p class="bio">{{ s.bio }}</p>{% endif %}
+    {% if s.links_url %}<a class="btn btn-accent" href="{{ s.links_url }}" target="_blank" rel="noopener">{{ s.links_label or "Links" }} <span aria-hidden="true">↗</span></a>{% endif %}
+  </div>
+</header>
+
+<nav class="filters" id="filters" aria-label="Filter photos">
+  <div class="wrap">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="chips" id="chips"></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="filter-head" id="filter-head" hidden></div>
+  <div class="grid" id="grid" aria-live="polite"></div>
+  <div class="empty" id="empty" hidden>No photos here yet.</div>
+  <div id="sentinel" class="sentinel"><span class="spinner" id="spinner" hidden></span></div>
+</main>
+
+<footer class="site-foot wrap">© <span id="year"></span> {{ s.site_name }}. All rights reserved. Images may not be reused without permission.</footer>
+
+{% include "_viewer.html" %}
+
+<script id="boot" type="application/json">{{ boot|tojson }}</script>
+<script src="/static/js/gallery.js?v=3"></script>
+</body>
+</html>

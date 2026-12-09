@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · {{ s.site_name }}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/site.css?v=4">
+<style>:root{--accent: {{ s.accent }};}
+  .login { max-width: 360px; margin: 14vh auto 0; padding: 0 20px; text-align: center; }
+  .login h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; margin: 0 0 6px; }
+  .login p { color: var(--muted); margin: 0 0 22px; }
+  .login input { width: 100%; padding: 11px 16px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg-2); color: var(--text); font: inherit; }
+  .login .btn { width: 100%; justify-content: center; padding: 11px; }
+</style>
+</head>
+<body>
+<form class="login" method="post" action="/admin/login">
+  <h1>{{ s.site_name }}</h1>
+  {% if setup %}
+    <p>Welcome! Choose an admin password to finish setup.</p>
+    <input type="password" name="password" placeholder="New password (8+ characters)" minlength="8" required autofocus autocomplete="new-password">
+    <input type="password" name="confirm" placeholder="Repeat password" minlength="8" required autocomplete="new-password">
+    <button class="btn btn-accent" type="submit">Save and continue</button>
+  {% else %}
+    <p>Admin sign in</p>
+    <input type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password">
+    <button class="btn btn-accent" type="submit">Sign in</button>
+  {% endif %}
+  {% if error == "bad" %}<p class="error" style="margin-top:14px">Wrong password.</p>
+  {% elif error == "wait" %}<p class="error" style="margin-top:14px">Too many attempts. Try again in 15 minutes.</p>
+  {% elif error == "setup" %}<p class="error" style="margin-top:14px">Passwords must match and be at least 8 characters.</p>{% endif %}
+</form>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ s.site_name }} · Back soon</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/site.css?v=4">
+<style>:root{--accent: {{ s.accent }};}
+  .soon { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; }
+  .soon-box { max-width: 440px; }
+  .soon h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 7vw, 48px); margin: 0 0 4px; }
+  .soon .tag { color: var(--muted); letter-spacing: .14em; text-transform: uppercase; font-size: 12px; margin: 0 0 34px; }
+  .soon .mark { width: 44px; height: 1px; background: var(--accent); margin: 0 auto 30px; }
+  .soon p.msg { color: var(--text); line-height: 1.6; margin: 0 0 28px; white-space: pre-line; }
+  .soon .preview { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); font-size: 12px;
+    color: var(--muted); background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+</style>
+</head>
+<body>
+<main class="soon">
+  <div class="soon-box">
+    <h1>{{ s.site_name }}</h1>
+    {% if s.tagline %}<p class="tag">{{ s.tagline }}</p>{% endif %}
+    <div class="mark"></div>
+    <p class="msg">{{ s.maintenance_text or "The gallery is taking a short break. Please check back soon." }}</p>
+    {% if s.links_url %}<a class="btn" href="{{ s.links_url }}" rel="noopener">{{ s.links_label or "Links & contact" }}</a>{% endif %}
+  </div>
+</main>
+{% if preview %}
+<div class="preview">Preview of the page visitors see during maintenance</div>
+{% else %}
+<script>
+  // Come back by itself once the site is live again.
+  (function poll(delay) {
+    setTimeout(function () {
+      fetch("/api/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.maintenance) location.reload(); else poll(30000);
+      }).catch(function () { poll(60000); });
+    }, delay);
+  })(30000);
+</script>
+{% endif %}
+</body>
+</html>

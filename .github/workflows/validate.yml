@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        addon: [companion, panalapse]
+        addon: [companion, folio, panalapse]
     steps:
       - uses: actions/checkout@v4
       - uses: frenck/action-addon-linter@v2
@@ -52,6 +52,45 @@ jobs:
             docker logs companion-test
             exit 1
           fi
+
+  build-folio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Folio add-on
+        run: docker build --pull -t folio-addon-test folio
+      - name: Check that Folio launches and shows photos
+        run: |
+          mkdir -p "$RUNNER_TEMP/fdata" "$RUNNER_TEMP/fphotos/Studio"
+          echo '{"photos_folder": "/photos", "admin_password": "ci-test-password", "scan_interval": 10}' > "$RUNNER_TEMP/fdata/options.json"
+          docker run --rm -v "$RUNNER_TEMP/fphotos:/out" folio-addon-test \
+            python -c "from PIL import Image; Image.new('RGB', (1200, 800), (120, 90, 60)).save('/out/Studio/test.jpg')"
+          docker run -d --name folio-test -p 8080:8080 \
+            -v "$RUNNER_TEMP/fdata:/data" -v "$RUNNER_TEMP/fphotos:/photos" folio-addon-test
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:8080/healthz; then
+              echo "Folio answered on port 8080"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS -o /dev/null http://localhost:8080/ || { docker logs folio-test; exit 1; }
+          curl -fsS -o /dev/null http://localhost:8080/admin/login || { docker logs folio-test; exit 1; }
+          curl -fsS http://localhost:8080/api/feed | python3 -c "import sys, json; n = len(json.load(sys.stdin)['items']); print('photos in feed:', n); sys.exit(0 if n == 1 else 1)" \
+            || { docker logs folio-test; exit 1; }
+      - name: Check the 'back soon' page when the photos folder disappears
+        run: |
+          rm -rf "$RUNNER_TEMP/fphotos/Studio"
+          for attempt in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)
+            [ "$code" = "503" ] && break
+            sleep 3
+          done
+          curl -s http://localhost:8080/ | grep -q "check back soon" || { docker logs folio-test; exit 1; }
+          curl -fsS -o /dev/null http://localhost:8080/healthz
+          echo "Visitors get the 'back soon' page and the add-on stays healthy"
+      - name: Check that the SMB tools are present
+        run: docker exec folio-test sh -c 'command -v mount.cifs && echo "cifs-utils OK"'
 
   build-panalapse:
     runs-on: ubuntu-latest
