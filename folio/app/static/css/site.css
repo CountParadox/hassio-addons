@@ -213,6 +213,31 @@ body.viewing { overflow: hidden; }
 }
 .error { color: #e57373; }
 
+/* ---------- full-page notices: 'back soon' and the password page ---------- */
+.soon { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; }
+.soon-box { max-width: 440px; width: 100%; }
+.soon h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 7vw, 48px); margin: 0 0 4px; }
+.soon .tag { color: var(--muted); letter-spacing: .14em; text-transform: uppercase; font-size: 12px; margin: 0 0 34px; }
+.soon .mark { width: 44px; height: 1px; background: var(--accent); margin: 0 auto 30px; }
+.soon p.msg { color: var(--text); line-height: 1.6; margin: 0 0 28px; white-space: pre-line; }
+.lock-box input[type=password] { display: block; width: 100%; max-width: 320px; margin: 0 auto 12px; padding: 11px 16px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font: inherit; text-align: center; }
+.lock-box input[type=password]:focus { outline: none; border-color: var(--accent); }
+.lock-box .btn { min-width: 140px; justify-content: center; }
+.lock-box .error { margin: 16px 0 0; }
+.lock-links { display: flex; gap: 22px; justify-content: center; margin-top: 34px; font-size: 13px; }
+.lock-links a { color: var(--muted); text-decoration: none; }
+.lock-links a:hover { color: var(--text); }
+
+/* private photos */
+.tile .badge.priv { right: auto; left: 8px; }
+.site-head .private-link { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.site-head .private-link:hover { color: var(--accent); }
+.site-head .private-link + .btn, .site-head .btn + .private-link { margin-left: 0; }
+.site-head .lock-again { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; padding: 0; margin-top: 12px; }
+.site-head .lock-again:hover { color: var(--text); }
+
 /* ---------- image protection ---------- */
 body.protect img {
   -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;

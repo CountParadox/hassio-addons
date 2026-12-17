@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ s.site_name }}{% if not whole_site %} · Private photos{% endif %}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/site.css?v=5">
+<style>:root{--accent: {{ s.accent }};}</style>
+</head>
+<body>
+<main class="soon">
+  <form class="soon-box lock-box" method="post" action="/unlock">
+    <h1>{{ s.site_name }}</h1>
+    {% if s.tagline %}<p class="tag">{{ s.tagline }}</p>{% endif %}
+    <div class="mark"></div>
+    <p class="msg">{% if whole_site %}This portfolio is private. Enter the password to view it.{% else %}These photos are private. Enter the password to see them.{% endif %}</p>
+    <input type="hidden" name="next" value="{{ next }}">
+    <input type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password" aria-label="Password">
+    <button class="btn btn-accent" type="submit">Open</button>
+    {% if error == "bad" %}<p class="error">That password didn't work.</p>
+    {% elif error == "wait" %}<p class="error">Too many attempts. Try again in 15 minutes.</p>{% endif %}
+    <div class="lock-links">
+      {% if not whole_site %}<a href="/">← Back to the portfolio</a>{% endif %}
+      {% if s.links_url %}<a href="{{ s.links_url }}" rel="noopener">{{ s.links_label or "Links & contact" }}</a>{% endif %}
+    </div>
+  </form>
+</main>
+</body>
+</html>

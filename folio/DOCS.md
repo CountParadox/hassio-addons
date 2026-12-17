@@ -53,6 +53,19 @@ Leave `smb_share` empty and copy photos into the `media` Samba share under `foli
 
 Mounting an SMB share from inside an add-on needs the `SYS_ADMIN` and `DAC_READ_SEARCH` capabilities, with AppArmor turned off (the default profile blocks mounting). That's why Home Assistant shows a lower security rating. The add-on has no access to the Home Assistant API, the Docker API or the host network. If you'd rather not grant these permissions, use Option 2 or 3 above; Folio works the same way.
 
+## Private photos and a password for the site
+
+Under **Settings → Private viewing**, set a visitor password. Then:
+
+- **Private photos:** tick *Private* on a photo (or select several and choose *Make private*). Private photos are left out of the feed, the filters and link previews. Visitors see a small “🔒 Private photos” link; after entering the password they see those photos too, marked with 🔒, for 30 days on that device. Without a visitor password, private photos aren't shown to anyone but you.
+- **Lock the whole site:** tick *Lock the whole site* and save. Every page then asks for the password first, and search engines are told to stay away.
+
+Changing the password signs every visitor out. Share links for models keep working without the visitor password. While logged in as admin you always see everything.
+
+## 18+ photos in the feed
+
+Until a visitor confirms they're 18+, the blurred 18+ photos are shown after all the others, so the gallery doesn't open on a wall of blurs. Once they confirm, the feed goes back to newest-first. Pinned photos always stay at the top.
+
 ## Maintenance page
 
 Under **Settings → Maintenance** you can switch the “back soon” page on yourself (for example while reorganising), and change its message. While logged in as admin you still see the normal site. Use *Preview* to see what visitors see.

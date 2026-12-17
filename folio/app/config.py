@@ -43,4 +43,6 @@ DEFAULT_SETTINGS = {
     "maintenance": "0",           # show visitors the 'back soon' page
     "maintenance_text": "The gallery is taking a short break. Please check back soon.",
     "admin_password_hash": "",
+    "visitor_password_hash": "",  # unlocks private photos (and the whole site when lock_site is on)
+    "lock_site": "0",             # ask for the visitor password before showing anything
 }

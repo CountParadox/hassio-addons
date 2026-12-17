@@ -68,6 +68,11 @@ label.check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .flag { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: rgba(0,0,0,.7); color: #fff; }
 .flag.nsfw { background: #8a3b2f; } .flag.hidden { background: #444; } .flag.pinned { background: #3b5e8a; }
 .flag.missing { background: #b00020; }
+.flag.private { background: #5b4a8a; }
+.to-top { position: fixed; right: 18px; bottom: 18px; z-index: 40; box-shadow: 0 6px 24px rgba(0,0,0,.6); padding: 10px 16px;
+  background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+.to-top:hover { background: var(--accent); filter: brightness(1.1); }
+.to-top[hidden] { display: none; }
 .card .pick {
   position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;
   background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.8); display: flex; align-items: center; justify-content: center;

@@ -91,6 +91,7 @@
     main.replaceChildren();
     ({ photos: renderPhotos, upload: renderUpload, models: renderModels, tags: renderTags,
        albums: renderAlbums, shares: renderShares, settings: renderSettings }[state.tab] || renderPhotos)();
+    updateToTop();
   }
 
   // ------------------------------------------------------------ photos
@@ -99,7 +100,8 @@
     return state.photos.filter((p) => {
       if (state.album === "__none" ? p.album_folder : state.album && p.album_folder !== state.album) return false;
       switch (state.status) {
-        case "public": if (p.hidden || p.missing) return false; break;
+        case "public": if (p.hidden || p.missing || p.private) return false; break;
+        case "private": if (!p.private) return false; break;
         case "hidden": if (!p.hidden) return false; break;
         case "nsfw": if (!p.nsfw) return false; break;
         case "sfw": if (p.nsfw) return false; break;
@@ -123,7 +125,7 @@
       albums.map((a) => el("option", { value: a }, a)));
     albumSel.value = state.album;
     const statusSel = el("select", { onchange: (e) => { state.status = e.target.value; render(); } },
-      [["", "Any status"], ["public", "Public"], ["hidden", "Hidden"], ["nsfw", "18+"], ["sfw", "Not 18+"],
+      [["", "Any status"], ["public", "Public"], ["private", "Private"], ["hidden", "Hidden"], ["nsfw", "18+"], ["sfw", "Not 18+"],
        ["nomodel", "No model credited"], ["nocaption", "No caption"], ["missing", "Missing file"]]
         .map(([v, l]) => el("option", { value: v }, l)));
     statusSel.value = state.status;
@@ -162,6 +164,7 @@
       p.missing && el("span", { class: "flag missing" }, "MISSING"),
       p.nsfw && el("span", { class: "flag nsfw" }, "18+"),
       p.hidden && el("span", { class: "flag hidden" }, "HIDDEN"),
+      p.private && el("span", { class: "flag private" }, "PRIVATE"),
       p.pinned && el("span", { class: "flag pinned" }, "PINNED"));
     const pick = el("span", { class: "pick", title: "Select" });
     c.append(
@@ -180,17 +183,29 @@
     return c;
   }
 
+  // "Back to top" button while photos are selected, so the bulk actions are one tap away
+  const toTop = el("button", { class: "btn btn-sm btn-accent to-top", hidden: true,
+    onclick: () => window.scrollTo({ top: 0, behavior: "smooth" }) }, "↑ Back to top");
+  document.body.append(toTop);
+  function updateToTop() {
+    const box = $("#bulk");
+    const barVisible = box && box.getBoundingClientRect().bottom > 0;
+    toTop.hidden = !(box && state.selected.size && !barVisible);
+    if (!toTop.hidden) toTop.textContent = `↑ ${state.selected.size} selected: back to top`;
+  }
+  window.addEventListener("scroll", updateToTop, { passive: true });
+
   function drawBulk() {
     const box = $("#bulk");
-    if (!box) return;
+    if (!box) { updateToTop(); return; }
     const n = state.selected.size;
-    if (!n) { box.replaceChildren(); return; }
+    if (!n) { box.replaceChildren(); updateToTop(); return; }
     const ids = [...state.selected];
     const act = (action, value) => guard(async () => {
       await api("POST", "/api/admin/photos/bulk", { ids, action, value });
-      if (action === "delete") state.selected.clear();
+      state.selected.clear();  // done with this batch
       await Promise.all([loadPhotos(), loadMeta()]); render();
-      toast("Done");
+      toast(`Done: ${ids.length} photo(s) updated`);
     });
     const ask = (action, q, list) => () => {
       const v = prompt(q + (list && list.length ? `\n\nExisting: ${list.join(", ")}` : ""));
@@ -202,6 +217,8 @@
       el("button", { class: "btn btn-sm", onclick: act("nsfw_off") }, "Unmark 18+"),
       el("button", { class: "btn btn-sm", onclick: act("hide") }, "Hide"),
       el("button", { class: "btn btn-sm", onclick: act("show") }, "Publish"),
+      el("button", { class: "btn btn-sm", onclick: act("private_on") }, "Make private"),
+      el("button", { class: "btn btn-sm", onclick: act("private_off") }, "Make public"),
       el("button", { class: "btn btn-sm", onclick: act("pin") }, "Pin"),
       el("button", { class: "btn btn-sm", onclick: act("unpin") }, "Unpin"),
       el("button", { class: "btn btn-sm", onclick: ask("add_tag", "Tag to add:", state.meta.tags.map((t) => t.name)) }, "Add tag…"),
@@ -212,6 +229,7 @@
         if (confirm(`Move ${n} photo(s) to the .trash folder and remove them from the site?`)) act("delete")();
       } }, "Delete"),
       el("button", { class: "btn btn-sm", onclick: () => { state.selected.clear(); render(); } }, "Clear selection")));
+    updateToTop();
   }
 
   // ------------------------------------------------------------ editor
@@ -242,13 +260,14 @@
     const date = el("input", { type: "datetime-local", value: (p.date || "").slice(0, 16) });
     const nsfw = el("input", { type: "checkbox", checked: p.nsfw });
     const hidden = el("input", { type: "checkbox", checked: p.hidden });
+    const priv = el("input", { type: "checkbox", checked: p.private });
     const pinned = el("input", { type: "checkbox", checked: p.pinned });
 
     async function save() {
       const body = {
         title: title.value, caption: caption.value, models: models.get(), tags: tags.get(),
         date: date.value ? date.value + (date.value.length === 16 ? ":00" : "") : p.date,
-        nsfw: nsfw.checked, hidden: hidden.checked, pinned: pinned.checked, album_folder: album.value,
+        nsfw: nsfw.checked, hidden: hidden.checked, private: priv.checked, pinned: pinned.checked, album_folder: album.value,
       };
       const updated = await api("PATCH", `/api/admin/photos/${id}`, body);
       const i = state.photos.findIndex((x) => x.id === id);
@@ -276,6 +295,7 @@
           field("Album (moves the file into that folder)", album),
           field("Date (feed is sorted newest first)", date),
           check("18+ (blurred until the visitor confirms their age)", nsfw),
+          check("Private (only visitors with the password see it)", priv),
           check("Hidden (not shown on the public site)", hidden),
           check("Pinned to the top of the feed", pinned),
           el("p", { class: "hint" }, `${p.w} × ${p.h}px · added ${(p.added_at || "").slice(0, 10)}`))),
@@ -321,6 +341,7 @@
     const album = el("input", { type: "text", list: "albums-dl", placeholder: "Leave empty for no album" });
     const nsfw = el("input", { type: "checkbox" });
     const hidden = el("input", { type: "checkbox" });
+    const priv = el("input", { type: "checkbox" });
     const fileInput = el("input", { type: "file", multiple: true, accept: "image/jpeg,image/png,image/webp", hidden: true });
     const list = el("div", { class: "uploads" });
     const zone = el("div", { class: "dropzone", onclick: () => fileInput.click() },
@@ -336,7 +357,7 @@
         const bar = el("progress", { max: 100, value: 0 });
         const st = el("span", { class: "st" }, "waiting");
         list.append(el("div", { class: "upl" }, el("span", { class: "name" }, f.name), bar, st));
-        const opts = { album: album.value.trim(), nsfw: nsfw.checked, hidden: hidden.checked };
+        const opts = { album: album.value.trim(), nsfw: nsfw.checked, hidden: hidden.checked, private: priv.checked };
         chain = chain.then(() => upload(f, opts, bar, st));
       }
       chain = chain.then(async () => { await Promise.all([loadPhotos(), loadMeta()]); });
@@ -345,7 +366,7 @@
       return new Promise((resolve) => {
         const fd = new FormData();
         fd.append("file", f); fd.append("album", opts.album);
-        fd.append("nsfw", opts.nsfw ? "1" : "0"); fd.append("hidden", opts.hidden ? "1" : "0");
+        fd.append("nsfw", opts.nsfw ? "1" : "0"); fd.append("hidden", opts.hidden ? "1" : "0"); fd.append("private", opts.private ? "1" : "0");
         const x = new XMLHttpRequest();
         x.open("POST", "/api/admin/upload");
         x.setRequestHeader("x-folio", "1");
@@ -373,6 +394,7 @@
           el("div", { class: "grow" }, field("Album", album)),
           el("datalist", { id: "albums-dl" }, folders.map((f) => el("option", { value: f })))),
         check("Mark these uploads as 18+", nsfw),
+        check("Make these private (password needed to see them)", priv),
         check("Keep hidden until I publish them", hidden)),
       zone, fileInput, list);
   }
@@ -508,6 +530,31 @@
   }
 
   // ------------------------------------------------------------ settings
+  function privatePanel(s, box) {
+    const pw = el("input", { type: "password", autocomplete: "new-password",
+      placeholder: s.visitor_password_set ? "New password (leave empty to keep the current one)" : "Choose a password" });
+    const status = el("p", { class: "hint", style: "margin:0 0 12px" },
+      s.visitor_password_set ? "A visitor password is set. " : "No visitor password yet, so photos marked Private aren't shown to anyone. ",
+      "Mark photos Private in the Photos tab (one by one or several at once). Visitors then see a “🔒 Private photos” link and, ",
+      "after entering the password, those photos appear in the feed for 30 days on that device. ",
+      "Share links for models keep working without it.");
+    const save = (password) => guard(async () => {
+      const r = await api("POST", "/api/admin/visitor-password", { password });
+      toast(password ? "Visitor password saved" : "Visitor password removed");
+      pw.value = ""; state.settings = r; render();
+    });
+    return el("div", { class: "panel" }, el("h3", {}, "Private viewing"), status,
+      el("div", { class: "row" },
+        el("div", { class: "grow" }, field("Visitor password", pw)),
+        el("button", { class: "btn btn-sm", onclick: () => pw.value.trim() ? save(pw.value)() : toast("Type a password first", true) },
+          s.visitor_password_set ? "Change password" : "Set password"),
+        s.visitor_password_set && el("button", { class: "btn btn-sm btn-danger", onclick: () => {
+          if (confirm("Remove the visitor password? Private photos will be hidden from everyone, and a locked site opens up.")) save("")();
+        } }, "Remove")),
+      box("lock_site", "Lock the whole site: ask for the visitor password before showing anything"),
+      el("p", { class: "hint", style: "margin:4px 0 0" }, "Saved with the “Save settings” button below. Only works once a visitor password is set."));
+  }
+
   async function renderSettings() {
     const s = state.settings = await api("GET", "/api/admin/settings");
     const inputs = {};
@@ -536,6 +583,7 @@
           el("a", { href: "/?preview=maintenance", target: "_blank" }, "Preview ↗")),
         box("maintenance", "Maintenance mode: show visitors the “back soon” page now"),
         area("maintenance_text", "Message on the “back soon” page")),
+      privatePanel(s, box),
       el("div", { class: "panel" }, el("h3", {}, "Watermark and image size"),
         box("watermark_enabled", "Add a text watermark to full-size images"),
         el("div", { class: "settings-grid" },

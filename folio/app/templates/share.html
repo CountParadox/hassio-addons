@@ -7,7 +7,7 @@
 <meta name="referrer" content="same-origin">
 <title>{{ share.title or "Shared photos" }} · {{ s.site_name }}</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/css/site.css?v=4">
+<link rel="stylesheet" href="/static/css/site.css?v=5">
 <style>:root{--accent: {{ s.accent }};}</style>
 </head>
 <body>
@@ -39,7 +39,7 @@
 </main>
 {% include "_viewer.html" %}
 <script id="boot" type="application/json">{{ boot|tojson }}</script>
-<script src="/static/js/gallery.js?v=3"></script>
+<script src="/static/js/gallery.js?v=4"></script>
 {% endif %}
 <footer class="site-foot wrap">© {{ s.site_name }}. Shared privately. Please ask before reposting.</footer>
 </body>

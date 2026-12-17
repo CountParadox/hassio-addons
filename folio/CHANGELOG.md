@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Private photos: a new *Private* flag, shown only to visitors who enter the visitor password (set it in **Settings → Private viewing**).
+- Option to lock the whole site behind the visitor password. Share links for models still work without it.
+- Until a visitor confirms they're 18+, blurred 18+ photos are shown after the others instead of mixed in.
+- Admin: the selection now clears after a bulk action, and a “back to top” button appears while photos are selected.
+
 ## 1.2.0
 
 - “Back soon” page: if the photos folder or SMB share can't be reached, visitors see a simple page with your name and links instead of errors. It reloads by itself when the site is back.

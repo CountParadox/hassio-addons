@@ -13,7 +13,7 @@ import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
@@ -94,6 +94,23 @@ async def maintenance(request: Request, call_next):
     return await call_next(request)
 
 
+# Paths that stay open when the whole site is locked. Images and share links check access themselves.
+LOCK_EXEMPT = MAINTENANCE_EXEMPT + ("/unlock", "/s/", "/api/share/", "/img/")
+
+
+@app.middleware("http")
+async def site_lock(request: Request, call_next):
+    path = request.url.path
+    if not path.startswith(LOCK_EXEMPT):
+        settings = db.get_settings()
+        if site_locked(settings) and not unlocked(request, settings):
+            if path.startswith("/api/"):
+                return JSONResponse({"detail": "Password required"}, status_code=401)
+            nxt = path + (f"?{request.url.query}" if request.url.query else "")
+            return unlock_page(request, nxt)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     resp = await call_next(request)
@@ -150,6 +167,48 @@ def age_ok(request: Request) -> bool:
     return request.cookies.get(AGE_COOKIE) == "1"
 
 
+# ---------------------------------------------------------------- visitor password
+# One password for visitors: it shows photos marked Private, and when "lock the whole site" is on,
+# it's asked for before anything is shown. Share links for models work without it.
+
+UNLOCK_COOKIE = "folio_unlock"
+UNLOCK_MAX_AGE = 60 * 60 * 24 * 30
+
+
+def _unlock_value(settings: dict) -> str:
+    # tied to the current password, so changing it signs everyone out
+    return "visitor:" + settings["visitor_password_hash"][-16:]
+
+
+def unlocked(request: Request, settings: dict | None = None) -> bool:
+    """Admin, or a visitor who entered the current visitor password."""
+    if is_admin(request):
+        return True
+    settings = settings or db.get_settings()
+    if not settings["visitor_password_hash"]:
+        return False
+    try:
+        return signer.loads(request.cookies.get(UNLOCK_COOKIE, ""), max_age=UNLOCK_MAX_AGE) == _unlock_value(settings)
+    except BadSignature:
+        return False
+
+
+def site_locked(settings: dict) -> bool:
+    return settings["lock_site"] == "1" and bool(settings["visitor_password_hash"])
+
+
+def safe_next(path: str) -> str:
+    """Only allow redirects back into this site."""
+    return path if path.startswith("/") and not path.startswith(("//", "/\\")) else "/"
+
+
+def unlock_page(request: Request, next_path: str = "/", error: str = "", status: int = 401):
+    s = db.get_settings()
+    return templates.TemplateResponse(request, "unlock.html", {
+        "s": s, "next": safe_next(next_path), "error": error, "whole_site": site_locked(s)},
+        status_code=status, headers={"Cache-Control": "no-store"})
+
+
 PHOTO_SELECT = ("SELECT p.*, a.slug AS album_slug, a.title AS album_title, a.folder AS album_folder "
                 "FROM photos p LEFT JOIN albums a ON a.id=p.album_id")
 
@@ -164,6 +223,7 @@ def serialize(conn, rows, settings: dict, share_token: str | None = None, admin:
         d = {
             "id": r["id"], "w": r["width"], "h": r["height"],
             "title": r["title"], "caption": r["caption"], "nsfw": bool(r["nsfw"]), "date": r["date"],
+            "private": bool(r["private"]),
             "album": {"slug": r["album_slug"], "title": r["album_title"]} if r["album_slug"] else None,
             "models": models.get(r["id"], []), "tags": tags.get(r["id"], []),
             "thumb": f"/img/{r['id']}/thumb{q}", "large": f"/img/{r['id']}/large{q}",
@@ -178,8 +238,10 @@ def serialize(conn, rows, settings: dict, share_token: str | None = None, admin:
     return out
 
 
-def feed_query(album=None, tag=None, model=None):
+def feed_query(album=None, tag=None, model=None, private=False):
     where, args = ["p.missing=0", "p.hidden=0"], []
+    if not private:
+        where.append("p.private=0")
     if album:
         where.append("a.slug=?"); args.append(album)
     if tag:
@@ -203,17 +265,20 @@ def render_index(request: Request, filt: dict | None = None, photo_id: int | Non
     title = settings["site_name"]
     description = settings["tagline"] or settings["bio"][:160]
     og_photo = None
+    can_private = unlocked(request, settings)
     with db.db() as conn:
         if photo_id:
             row = conn.execute(PHOTO_SELECT + " WHERE p.id=? AND p.missing=0 AND p.hidden=0", (photo_id,)).fetchone()
-            if not row:
+            if not row or (row["private"] and not settings["visitor_password_hash"] and not can_private):
                 raise HTTPException(404)
+            if row["private"] and not can_private:
+                return unlock_page(request, f"/p/{photo_id}")
             initial = serialize(conn, [row], settings)[0]
             if row["title"]:
                 title = f"{row['title']} · {settings['site_name']}"
             if row["caption"]:
                 description = row["caption"][:200]
-            if not row["nsfw"]:
+            if not row["nsfw"] and not row["private"]:
                 og_photo = row
         for kind, table in (("album", "albums"), ("model", "models"), ("tag", "tags")):
             if filt.get(kind):
@@ -226,13 +291,19 @@ def render_index(request: Request, filt: dict | None = None, photo_id: int | Non
         if og_photo is None:
             where, args = feed_query(filt.get("album"), filt.get("tag"), filt.get("model"))
             og_photo = conn.execute(PHOTO_SELECT + where + " AND p.nsfw=0" + ORDER + " LIMIT 1", args).fetchone()
+        # offer the password box only when there's something behind it
+        has_private = bool(settings["visitor_password_hash"]) and not can_private and conn.execute(
+            "SELECT 1 FROM photos WHERE private=1 AND hidden=0 AND missing=0 LIMIT 1").fetchone() is not None
     base = str(request.base_url).rstrip("/")
     og_image = f"{base}/img/{og_photo['id']}/og?v={media.version(og_photo, settings)}" if og_photo else ""
     boot = {"mode": "public", "settings": public_settings(settings), "filter": filt,
             "initial": initial, "ageOk": age_ok(request)}
+    unlock_link = ("/unlock?next=" + quote(safe_next(request.url.path), safe="/")) if has_private else ""
     return templates.TemplateResponse(request, "index.html", {
         "s": settings, "boot": boot, "title": title, "description": description,
-        "og_image": og_image, "url": str(request.url)})
+        "og_image": og_image, "url": str(request.url), "unlock_link": unlock_link,
+        # a visitor (not the admin) who entered the password, offered a way to lock again
+        "unlocked_visitor": can_private and not is_admin(request) and bool(settings["visitor_password_hash"])})
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -262,7 +333,8 @@ def tag_page(request: Request, slug: str):
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
-    if db.get_settings()["allow_indexing"] == "1":
+    s = db.get_settings()
+    if s["allow_indexing"] == "1" and not site_locked(s):
         return "User-agent: *\nDisallow: /admin\nDisallow: /s/\nDisallow: /api/\n"
     return "User-agent: *\nDisallow: /\n"
 
@@ -288,19 +360,23 @@ def api_status():
 # ================================================================ public API
 
 @app.get("/api/feed")
-def api_feed(offset: int = 0, limit: int = 30, album: str = "", tag: str = "", model: str = ""):
+def api_feed(request: Request, offset: int = 0, limit: int = 30, album: str = "", tag: str = "", model: str = "",
+             sfw_first: int = 0):
     limit = max(1, min(limit, 100))
     settings = db.get_settings()
-    where, args = feed_query(album, tag, model)
+    where, args = feed_query(album, tag, model, private=unlocked(request, settings))
+    # visitors who haven't confirmed their age get 18+ (blurred) photos after the rest; pinned stay on top
+    order = ORDER.replace("p.pinned DESC, ", "p.pinned DESC, p.nsfw ASC, ") if sfw_first else ORDER
     with db.db() as conn:
-        rows = conn.execute(PHOTO_SELECT + where + ORDER + " LIMIT ? OFFSET ?", args + [limit + 1, offset]).fetchall()
+        rows = conn.execute(PHOTO_SELECT + where + order + " LIMIT ? OFFSET ?", args + [limit + 1, offset]).fetchall()
         items = serialize(conn, rows[:limit], settings)
     return {"items": items, "more": len(rows) > limit}
 
 
 @app.get("/api/filters")
-def api_filters():
-    visible = "p.missing=0 AND p.hidden=0"
+def api_filters(request: Request):
+    # albums, models and tags that only have private photos stay out of the menus until unlocked
+    visible = "p.missing=0 AND p.hidden=0" + ("" if unlocked(request) else " AND p.private=0")
     with db.db() as conn:
         albums = conn.execute(
             f"SELECT a.slug, a.title AS name, a.description, COUNT(p.id) AS n FROM albums a JOIN photos p ON p.album_id=a.id "
@@ -318,6 +394,46 @@ def api_filters():
 def api_age(request: Request):
     resp = JSONResponse({"ok": True})
     resp.set_cookie(AGE_COOKIE, "1", max_age=60 * 60 * 24 * 365, samesite="lax", secure=is_secure(request))
+    return resp
+
+
+_unlock_failures: dict[str, list[float]] = {}
+
+
+@app.get("/unlock", response_class=HTMLResponse)
+def unlock_form(request: Request, next: str = "/"):
+    s = db.get_settings()
+    if not s["visitor_password_hash"] or unlocked(request, s):
+        return RedirectResponse(safe_next(next), status_code=303)
+    return unlock_page(request, next, request.query_params.get("e", ""), status=200)
+
+
+@app.post("/unlock")
+def unlock(request: Request, password: str = Form(""), next: str = Form("/")):
+    s = db.get_settings()
+    nxt = safe_next(next)
+    ip = request.client.host if request.client else "?"
+    now = time.time()
+    recent = [t for t in _unlock_failures.get(ip, []) if now - t < 900]
+    _unlock_failures[ip] = recent
+    if len(recent) >= 10:
+        return RedirectResponse(f"/unlock?e=wait&next={quote(nxt, safe='/')}", status_code=303)
+    if not s["visitor_password_hash"] or not verify_password(password, s["visitor_password_hash"]):
+        recent.append(now)
+        time.sleep(1)
+        return RedirectResponse(f"/unlock?e=bad&next={quote(nxt, safe='/')}", status_code=303)
+    _unlock_failures.pop(ip, None)
+    resp = RedirectResponse(nxt, status_code=303)
+    resp.set_cookie(UNLOCK_COOKIE, signer.dumps(_unlock_value(s)), max_age=UNLOCK_MAX_AGE, httponly=True,
+                    samesite="lax", secure=is_secure(request))
+    return resp
+
+
+@app.post("/unlock/forget")
+def unlock_forget():
+    """'Lock again' for visitors on a shared computer."""
+    resp = RedirectResponse("/", status_code=303)
+    resp.delete_cookie(UNLOCK_COOKIE)
     return resp
 
 
@@ -358,11 +474,13 @@ def image(request: Request, pid: int, variant: str, s: str = ""):
     admin = is_admin(request)
     share = share_for_request(request, s)
     shared = bool(share and photo_in_share(share["id"], pid))
+    settings = db.get_settings()
     if row["hidden"] and not (admin or shared):
         raise HTTPException(404)
+    if (row["private"] or site_locked(settings)) and not (shared or unlocked(request, settings)):
+        raise HTTPException(404 if row["private"] else 401)
     if row["nsfw"] and variant != "blur" and not (admin or shared or age_ok(request)):
         raise HTTPException(403, "Age confirmation required")
-    settings = db.get_settings()
     if settings["hotlink_protect"] == "1" and variant in ("thumb", "large"):
         ref = request.headers.get("referer")
         if ref and urlparse(ref).netloc not in ("", request.headers.get("host", "")):
@@ -372,7 +490,8 @@ def image(request: Request, pid: int, variant: str, s: str = ""):
     except OSError:
         # the original can't be read (share dropped out mid-request); cached sizes still work
         raise HTTPException(503, "Temporarily unavailable", headers={"Retry-After": "120"})
-    cacheable = not row["hidden"] and (not row["nsfw"] or variant == "blur")
+    cacheable = (not row["hidden"] and not row["private"] and not site_locked(settings)
+                 and (not row["nsfw"] or variant == "blur"))
     return FileResponse(path, media_type=mime, headers={
         "Cache-Control": "public, max-age=31536000, immutable" if cacheable else "private, max-age=86400",
         "Content-Disposition": "inline",
@@ -639,7 +758,7 @@ async def admin_update_photo(pid: int, request: Request):
         for k in ("title", "caption", "date"):
             if k in body:
                 fields[k] = str(body[k] or "").strip()
-        for k in ("nsfw", "hidden", "pinned"):
+        for k in ("nsfw", "hidden", "pinned", "private"):
             if k in body:
                 fields[k] = 1 if body[k] else 0
         if fields:
@@ -692,7 +811,7 @@ async def admin_bulk(request: Request):
     ids = [int(i) for i in body.get("ids", [])]
     action, value = body.get("action"), (body.get("value") or "").strip()
     flags = {"nsfw_on": ("nsfw", 1), "nsfw_off": ("nsfw", 0), "hide": ("hidden", 1), "show": ("hidden", 0),
-             "pin": ("pinned", 1), "unpin": ("pinned", 0)}
+             "pin": ("pinned", 1), "unpin": ("pinned", 0), "private_on": ("private", 1), "private_off": ("private", 0)}
     with db.write() as conn:
         for pid in ids:
             row = conn.execute("SELECT * FROM photos WHERE id=?", (pid,)).fetchone()
@@ -715,7 +834,7 @@ async def admin_bulk(request: Request):
 
 @app.post("/api/admin/upload", dependencies=[admin_api])
 def admin_upload(file: UploadFile = File(...), album: str = Form(""), nsfw: str = Form("0"),
-                 hidden: str = Form("0")):
+                 hidden: str = Form("0"), private: str = Form("0")):
     ext = Path(file.filename or "").suffix.lower()
     if ext not in IMAGE_EXTS:
         raise HTTPException(400, f"Unsupported file type: {ext or 'unknown'}")
@@ -743,6 +862,8 @@ def admin_upload(file: UploadFile = File(...), album: str = Form(""), nsfw: str 
             conn.execute("UPDATE photos SET nsfw=1 WHERE id=?", (row["id"],))
         if hidden == "1":
             conn.execute("UPDATE photos SET hidden=1 WHERE id=?", (row["id"],))
+        if private == "1":
+            conn.execute("UPDATE photos SET private=1 WHERE id=?", (row["id"],))
     return admin_one(row["id"])
 
 
@@ -887,16 +1008,28 @@ async def admin_update_share(sid: int, request: Request):
 def admin_get_settings():
     s = db.get_settings()
     s.pop("admin_password_hash", None)
+    s["visitor_password_set"] = bool(s.pop("visitor_password_hash", ""))
     return s
 
 
 @app.put("/api/admin/settings", dependencies=[admin_api])
 async def admin_put_settings(request: Request):
     body = await request.json()
-    body.pop("admin_password_hash", None)
+    for k in ("admin_password_hash", "visitor_password_hash", "visitor_password_set"):
+        body.pop(k, None)
     if "accent" in body and not re.fullmatch(r"#[0-9a-fA-F]{6}", body["accent"] or ""):
         body.pop("accent")
     db.set_settings(body)
+    return admin_get_settings()
+
+
+@app.post("/api/admin/visitor-password", dependencies=[admin_api])
+async def admin_visitor_password(request: Request):
+    """Set the visitor password ('' removes it, which also hides private photos and unlocks the site)."""
+    pw = str((await request.json()).get("password") or "")
+    if pw and len(pw) < 4:
+        raise HTTPException(400, "Use at least 4 characters")
+    db.set_settings({"visitor_password_hash": hash_password(pw) if pw else ""})
     return admin_get_settings()
 
 

@@ -49,6 +49,7 @@
     return out;
   }
   const locked = (it) => it.nsfw && !state.ageOk;
+  const sfwFirst = !boot.ageOk;
   const filterPath = () => {
     for (const k of ["album", "model", "tag"]) if (state.filter[k]) return `/${k}/${state.filter[k]}`;
     return "/";
@@ -98,6 +99,7 @@
     img.src = lock ? it.blur : it.thumb;
     a.append(img);
     if (it.nsfw) a.append(el("span", { class: "badge" }, "18+"));
+    if (it.private && !isShare) a.append(el("span", { class: "badge priv", title: "Private: only visible with the password" }, "🔒"));
     if (lock) a.append(el("span", { class: "reveal" }, "Tap to view"));
     a.append(el("span", { class: "shield" }));
     a.addEventListener("click", (e) => { e.preventDefault(); openAt(state.items, i, true); });
@@ -116,6 +118,9 @@
       if (isShare) url = `/api/share/${encodeURIComponent(boot.token)}`;
       else {
         const p = new URLSearchParams({ offset: state.items.length, limit: 30 });
+        // Until the visitor confirms their age, 18+ photos (shown blurred) go below the rest.
+        // Decided once per page load, so paging stays consistent if they confirm halfway down.
+        if (sfwFirst) p.set("sfw_first", "1");
         for (const k of ["album", "model", "tag"]) if (state.filter[k]) p.set(k, state.filter[k]);
         url = `/api/feed?${p}`;
       }

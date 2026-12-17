@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS photos(
     caption TEXT NOT NULL DEFAULT '',
     nsfw INTEGER NOT NULL DEFAULT 0,
     hidden INTEGER NOT NULL DEFAULT 0,
+    private INTEGER NOT NULL DEFAULT 0,
     pinned INTEGER NOT NULL DEFAULT 0,
     date TEXT NOT NULL DEFAULT '',
     added_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -112,6 +113,10 @@ def init():
     with write() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
+        # columns added after 1.0: add them to existing databases
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(photos)")}
+        if "private" not in cols:
+            conn.execute("ALTER TABLE photos ADD COLUMN private INTEGER NOT NULL DEFAULT 0")
 
 
 def slugify(text: str) -> str:

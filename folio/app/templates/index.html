@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">{% endif %}
 {% if s.allow_indexing != "1" %}<meta name="robots" content="noindex">{% endif %}
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/css/site.css?v=4">
+<link rel="stylesheet" href="/static/css/site.css?v=5">
 <style>:root{--accent: {{ s.accent }};}</style>
 </head>
 <body>
@@ -24,6 +24,8 @@
     {% if s.tagline %}<p class="tagline">{{ s.tagline }}</p>{% endif %}
     {% if s.bio %}<p class="bio">{{ s.bio }}</p>{% endif %}
     {% if s.links_url %}<a class="btn btn-accent" href="{{ s.links_url }}" target="_blank" rel="noopener">{{ s.links_label or "Links" }} <span aria-hidden="true">↗</span></a>{% endif %}
+    {% if unlock_link %}<div><a class="private-link" href="{{ unlock_link }}">🔒 Private photos</a></div>
+    {% elif unlocked_visitor %}<form method="post" action="/unlock/forget"><button class="lock-again" type="submit">Private photos unlocked · Lock again</button></form>{% endif %}
   </div>
 </header>
 
@@ -46,6 +48,6 @@
 {% include "_viewer.html" %}
 
 <script id="boot" type="application/json">{{ boot|tojson }}</script>
-<script src="/static/js/gallery.js?v=3"></script>
+<script src="/static/js/gallery.js?v=4"></script>
 </body>
 </html>
