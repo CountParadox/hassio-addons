@@ -7,10 +7,7 @@ url: https://github.com/CountParadox/hassio-addons/tree/master/folio
 arch:
   - amd64
   - aarch64
-startup: application
-boot: auto
 webui: "http://[HOST]:[PORT:8080]/admin"
-watchdog: "http://[HOST]:[PORT:8080]/healthz"
 ports:
   8080/tcp: 8080
 map:
