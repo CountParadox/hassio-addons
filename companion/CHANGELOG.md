@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.5
+
+- Companion [v5.1.5](https://github.com/bitfocus/companion/releases/tag/v5.1.5).
+
 ## 5.1.4
 
 - Companion [v5.1.4](https://github.com/bitfocus/companion/releases/tag/v5.1.4).
