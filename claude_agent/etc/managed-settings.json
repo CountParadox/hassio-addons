@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "ask": [
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(ha-api POST *)",
+      "Bash(ha-api DELETE *)"
+    ],
+    "allow": [
+      "Bash(ha-api GET *)",
+      "Bash(ping *)"
+    ],
+    "deny": [
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.ssh/**)"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Usage: ha-api GET|POST|DELETE <path below /api/> [json]
+set -euo pipefail
+method="${1:-}"; path="${2:-}"
+case "$method" in GET|POST|DELETE) ;; *) echo "Usage: ha-api GET|POST|DELETE <path> [json]" >&2; exit 2 ;; esac
+# Plain API paths only: no options, no climbing out of /api/.
+if [[ ! "$path" =~ ^[A-Za-z0-9_] || "$path" == *..* || $# -gt 3 ]]; then
+  echo "Invalid path" >&2; exit 2
+fi
+args=(-fsS -m 30 --globoff -X "$method" -H "Content-Type: application/json")
+[[ $# -eq 3 ]] && args+=(--data-raw "$3")
+# The token goes in through stdin so it never shows in the process list.
+curl "${args[@]}" -H @- "${HA_API_URL:-http://supervisor/core/api}/$path" \
+  <<<"Authorization: Bearer ${SUPERVISOR_TOKEN:?no Home Assistant access}"

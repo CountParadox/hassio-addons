@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        addon: [companion, folio, panalapse, reolink_protect]
+        addon: [claude_agent, companion, folio, panalapse, reolink_protect]
     steps:
       - uses: actions/checkout@v4
       - uses: frenck/action-addon-linter@v2
@@ -131,3 +131,12 @@ jobs:
             'pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider /src/tests'
       - name: Run it against a stand-in doorbell and Protect
         run: reolink_protect/tests/end_to_end.sh reolink-protect-test
+
+  build-claude-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Claude Agent add-on
+        run: docker build --pull -t claude-agent-test claude_agent
+      - name: Run it with a stand-in for Claude
+        run: bash claude_agent/tests/smoke.sh claude-agent-test
