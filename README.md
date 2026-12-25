@@ -14,6 +14,7 @@ For feature requests, please create an [issue](https://github.com/CountParadox/h
 | Add-on | Description |
 | --- | --- |
 | [Bitfocus Companion](companion) | Bitfocus Companion, built on the official image and updated automatically when Bitfocus publishes a stable release. |
+| [Claude Agent](claude_agent) | Experimental, unofficial. Always-on Claude Code with Remote Control, on your home network, that asks before it acts. |
 | [Folio](folio) | Self-hosted photography portfolio with 18+ blur, model credits, private share links and photos on an SMB share. |
 | [Panalapse](panalapse) | Timelapses, live preview, PTZ and presets for Panasonic AW-series PTZ cameras, saved to a network share. |
 | [Reolink Doorbell for Protect](reolink_protect) | Experimental. Makes a wired Reolink doorbell ring, record and talk in UniFi Protect. |

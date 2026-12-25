@@ -1,0 +1,39 @@
+name: Claude Agent
+version: "0.1.0"
+slug: claude_agent
+description: Unofficial. Always-on Claude Code with Remote Control, on your home network, that asks before it acts
+url: https://github.com/CountParadox/hassio-addons/tree/master/claude_agent
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+# Time for Remote Control to close its session cleanly on stop.
+timeout: 45
+# On the home network itself, so discovery (ARP, mDNS, broadcast) works.
+host_network: true
+# Home Assistant Core API. This is administrator-level: Home Assistant has no
+# smaller option. The Supervisor API (other add-ons, the host) is NOT requested.
+homeassistant_api: true
+# The panel is a terminal, shown to administrators only. Port 0 lets the
+# Supervisor pick a free port, which run.sh reads back.
+ingress: true
+ingress_port: 0
+ingress_stream: true
+panel_admin: true
+panel_icon: mdi:robot-outline
+panel_title: Claude Agent
+# Claude's home: the Claude sign-in, chat history and any SSH keys.
+# Notes in /data/workspace are still backed up.
+backup_exclude:
+  - claude-home
+  - claude-home/*
+options:
+  session_name: home
+  max_sessions: 1
+  max_memory_mb: 1536
+schema:
+  session_name: match(^[A-Za-z0-9_-]{1,32}$)
+  max_sessions: int(1,3)
+  max_memory_mb: int(768,8192)
