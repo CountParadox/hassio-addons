@@ -7,8 +7,6 @@ stage: experimental
 arch:
   - amd64
   - aarch64
-startup: application
-boot: auto
 # Time for Remote Control to close its session cleanly on stop.
 timeout: 45
 # On the home network itself, so discovery (ARP, mDNS, broadcast) works.
@@ -21,7 +19,6 @@ homeassistant_api: true
 ingress: true
 ingress_port: 0
 ingress_stream: true
-panel_admin: true
 panel_icon: mdi:robot-outline
 panel_title: Claude Agent
 # Claude's home: the Claude sign-in, chat history and any SSH keys.
