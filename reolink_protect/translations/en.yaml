@@ -1,0 +1,65 @@
+configuration:
+  protect_host:
+    name: UniFi console IP address
+    description: The Dream Machine, Dream Wall or NVR that runs Protect.
+  adoption_token:
+    name: Adoption token
+    description: >-
+      From Protect, see step 2 in the documentation. A new one works for about an
+      hour. Leave it here after adoption, because the bridge signs in with it.
+  home_assistant_ip:
+    name: Home Assistant IP address
+    description: >-
+      This machine's own fixed address on the network. Protect sends talk audio
+      here.
+  doorbell_host:
+    name: Doorbell IP address
+    description: Give the doorbell a fixed address first.
+  doorbell_user:
+    name: Doorbell username
+    description: The one you use in the Reolink app, usually admin.
+  doorbell_password:
+    name: Doorbell password
+    description: The Reolink device password, not your Reolink account's.
+  camera_name:
+    name: Name in Protect
+    description: What Protect calls the doorbell when it first appears.
+  protect_ring_user:
+    name: Ring account username
+    description: >-
+      A local, non-admin Protect user that rings the bell. Fill this in after you
+      adopt the doorbell (step 4).
+  protect_ring_password:
+    name: Ring account password
+    description: That user's password.
+  two_way_audio:
+    name: Two-way talk
+    description: Lets you answer from Protect and be heard at the door.
+  video:
+    name: Video
+    description: >-
+      copy passes the doorbell's H.264 straight through. reencode converts
+      H.265 on this machine's processor. substream uses only the small picture.
+  snapshots:
+    name: Snapshots
+    description: >-
+      stream takes them from the video. https or http asks the doorbell's web
+      server for sharper ones, which needs that port turned on.
+  identity:
+    name: Camera model (advanced)
+    description: >-
+      generic is the default. g5_pro tells Protect this is a G5 Pro. Remove and
+      adopt the doorbell again after changing it.
+  mac:
+    name: Camera MAC (advanced)
+    description: >-
+      Leave empty and one is made and kept. Enter the one from the log to keep the
+      same camera in Protect after a reinstall.
+  debug:
+    name: Detailed log
+    description: Only for finding a fault. Passwords are still removed.
+  extra_args:
+    name: Extra bridge flags (advanced)
+    description: Passed to the bridge after the rtsp command, one per line.
+network:
+  7004/udp: Talk audio from Protect to the doorbell (keep it at 7004)

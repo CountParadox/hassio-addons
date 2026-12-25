@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        addon: [companion, folio, panalapse]
+        addon: [companion, folio, panalapse, reolink_protect]
     steps:
       - uses: actions/checkout@v4
       - uses: frenck/action-addon-linter@v2
@@ -118,3 +118,16 @@ jobs:
           docker exec panalapse-test python3 -c "import PIL, paho.mqtt; print('Pillow', PIL.__version__, 'paho-mqtt', paho.mqtt.__version__)"
           curl -fsS http://localhost:8099/api/state | python3 -c "import sys, json; print('MQTT status:', json.load(sys.stdin)['mqtt']['status'])"
           curl -fsS -X POST http://localhost:8099/api/discover -H 'Content-Type: application/json' -d '{"targets":"127.0.0.1-4"}'
+
+  build-reolink-protect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Reolink Doorbell add-on
+        run: docker build --pull -t reolink-protect-test reolink_protect
+      - name: Test the launcher and its settings
+        run: |
+          docker run --rm -v "$PWD/reolink_protect:/src:ro" reolink-protect-test sh -c \
+            'pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider /src/tests'
+      - name: Run it against a stand-in doorbell and Protect
+        run: reolink_protect/tests/end_to_end.sh reolink-protect-test

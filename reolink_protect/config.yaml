@@ -1,0 +1,45 @@
+# Home Assistant add-on manifest
+name: Reolink Doorbell for Protect
+version: "0.1.0"
+slug: reolink_protect
+description: Experimental. Makes a wired Reolink doorbell ring, record and talk in UniFi Protect.
+url: https://github.com/CountParadox/hassio-addons/tree/master/reolink_protect
+arch:
+  - amd64
+  - aarch64
+# Scratch pictures only; kept in memory so they never wear the disk.
+tmpfs: true
+timeout: 20
+ports:
+  7004/udp: 7004
+ports_description:
+  7004/udp: Talk audio from Protect to the doorbell (keep it at 7004)
+options:
+  protect_host: null
+  adoption_token: null
+  home_assistant_ip: null
+  doorbell_host: null
+  doorbell_user: admin
+  doorbell_password: null
+  camera_name: Front Door
+  two_way_audio: true
+  video: copy
+  snapshots: stream
+schema:
+  protect_host: match(^(\d{1,3}\.){3}\d{1,3}$)
+  adoption_token: password
+  home_assistant_ip: match(^(\d{1,3}\.){3}\d{1,3}$)
+  doorbell_host: match(^(\d{1,3}\.){3}\d{1,3}$)
+  doorbell_user: str
+  doorbell_password: password
+  camera_name: str(1,40)
+  protect_ring_user: str?
+  protect_ring_password: password?
+  two_way_audio: bool
+  video: list(copy|reencode|substream)
+  snapshots: list(stream|https|http)
+  identity: list(generic|g5_pro)?
+  mac: match(^([0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2}$)?
+  debug: bool?
+  extra_args:
+    - str?
