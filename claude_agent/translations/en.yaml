@@ -1,0 +1,41 @@
+configuration:
+  session_name:
+    name: Session name
+    description: Start of the name shown in the Claude app.
+  max_sessions:
+    name: Maximum sessions
+    description: How many sessions can run at the same time.
+  max_memory_mb:
+    name: Memory limit (MB)
+    description: Claude is restarted when it uses more than this.
+  auto_accept:
+    name: Auto-accept
+    description: >-
+      Off by default. When on, Claude runs in auto mode and acts without asking you first. This also
+      lets your other Claude sessions message this one and have it act on this box, which can control
+      your Home Assistant and network, without you approving each message.
+  confirm_changes:
+    name: Always ask before SSH and Home Assistant changes
+    description: >-
+      On by default. Claude asks every time before ssh, scp, sftp and Home Assistant changes, even
+      with auto-accept on. Turn both this off and auto-accept on for no routine questions at all.
+  allow_commands:
+    name: Commands that never ask
+    description: >-
+      Commands Claude may run without asking, one per entry. A * matches anything, for example
+      "nmap *" or "arp-scan *". Commands covered by the option above still ask.
+  model:
+    name: Model
+    description: >-
+      Model new sessions start with. "default" uses your account's own default. You can still switch
+      in the Claude app.
+  effort:
+    name: Effort
+    description: >-
+      How hard the model thinks by default. Higher is slower and uses your limits faster. "default"
+      leaves it to Claude Code.
+  auto_update:
+    name: Update Claude Code automatically
+    description: >-
+      Checks daily and switches after an hour without activity. When off, run "claude update" in the
+      add-on's terminal.

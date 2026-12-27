@@ -36,9 +36,13 @@ echo 1.0.0 >"$TMP/data/claude-home/stub-version"
 chmod 755 "$TMP/data/claude-home/.local/bin/claude"
 docker run --rm -v "$TMP/data:/data" --entrypoint chown "$IMAGE" -R agent:agent /data/claude-home
 
-docker run -d --name "$NAME" --init --network host -v "$TMP/data:/data" \
-  -e INGRESS_PORT="$PORT" -e INGRESS_BIND=127.0.0.1 -e INGRESS_ALLOW=127.0.0.1 \
-  -e CHECK_SECONDS=2 -e UPDATE_SECONDS=5 -e RESTART_DELAY=1 -e SUPERVISOR_TOKEN=test-token "$IMAGE" >/dev/null
+start() {
+  docker run -d --name "$NAME" --init --network host -v "$TMP/data:/data" \
+    -e INGRESS_PORT="$PORT" -e INGRESS_BIND=127.0.0.1 -e INGRESS_ALLOW=127.0.0.1 \
+    -e CHECK_SECONDS=2 -e UPDATE_SECONDS=5 -e RESTART_DELAY=1 -e SUPERVISOR_TOKEN=test-token "$IMAGE" >/dev/null
+}
+rules() { in_c jq -e "$1" /etc/claude-code/managed-settings.json; }
+start
 
 starts() { in_c sh -c 'cat /data/claude-home/starts 2>/dev/null | wc -l'; }
 more_starts() { [[ "$(starts)" -gt "$1" ]]; }
@@ -52,6 +56,7 @@ check "one session, asking first" in_c grep -qx -- 'remote-control --capacity 1 
 check "Claude is not root" bash -c "docker exec $NAME ps -o user= -p \$(docker exec $NAME pgrep -o -f 'claude remote-control') | grep -qx agent"
 check "Claude holds only the raw-socket capability" in_c sh -c 'grep -q "^CapEff:.*0000000000002000$" /proc/$(pgrep -o -f "claude remote-control")/status && grep -q "^CapBnd:.*0000000000002000$" /proc/$(pgrep -o -f "claude remote-control")/status'
 check "locked rules are valid and root-owned" in_c sh -c 'jq -e ".permissions.disableBypassPermissionsMode==\"disable\"" /etc/claude-code/managed-settings.json && [ "$(stat -c %U /etc/claude-code/managed-settings.json)" = root ]'
+check "options left alone change no rules" in_c sh -c 'jq -S . /etc/agent/managed-settings.json >/tmp/a && jq -S . /etc/claude-code/managed-settings.json | cmp - /tmp/a'
 check "Claude cannot edit the rules" bash -c "! docker exec -u agent $NAME test -w /etc/claude-code/managed-settings.json"
 check "raw network scan works" agent "nmap -sn -PE --send-ip 127.0.0.1"
 check "SYN scan works" agent "nmap -sS -p $PORT 127.0.0.1"
@@ -69,5 +74,26 @@ check "runs the new version" wait_for in_c grep -qx 2.0.0 /run/agent/version
 check "token stays out of the log" bash -c "! docker logs $NAME 2>&1 | grep -q test-token"
 s=$(date +%s); docker stop -t 40 "$NAME" >/dev/null
 check "stops cleanly" bash -c "[[ \$(docker inspect -f '{{.State.ExitCode}}' $NAME) == 0 && $(( $(date +%s) - s )) -lt 35 ]]"
+
+# Again with the other options set. "release" is still there, so an update would give 2.0.0.
+docker rm -f "$NAME" >/dev/null
+docker run --rm -i -v "$TMP/data:/data" --entrypoint sh "$IMAGE" -c \
+  'cd /data/claude-home && rm -f starts && echo 1.0.0 >stub-version && cat >/data/options.json' <<'OPTIONS'
+{"session_name":"test","max_sessions":2,"max_memory_mb":768,"auto_accept":true,"confirm_changes":false,
+ "allow_commands":["nmap *","arp-scan -l"],"model":"sonnet","effort":"low","auto_update":false}
+OPTIONS
+start
+check "auto-accept: starts in auto mode" wait_for in_c grep -qx -- 'remote-control --capacity 2 --permission-mode auto --remote-control-session-name-prefix test' /data/claude-home/starts
+check "auto-accept: auto mode is unlocked" rules '.permissions.defaultMode == "auto" and (.permissions | has("disableAutoMode") | not)'
+check "auto-accept: bypass mode and private files stay blocked" rules '.permissions.disableBypassPermissionsMode == "disable" and (.permissions.deny | length) == 2'
+check "confirm_changes off: no commands that always ask" rules '.permissions.ask == []'
+check "allow_commands are added" rules '.permissions.allow | contains(["Bash(ha-api GET *)", "Bash(nmap *)", "Bash(arp-scan -l)"])'
+check "model and effort are set" rules '.model == "sonnet" and .effortLevel == "low"'
+check "Claude still cannot edit the rules" bash -c "! docker exec -u agent $NAME test -w /etc/claude-code/managed-settings.json"
+check "auto_update off: stays on the installed version" bash -c "sleep 8; docker exec $NAME grep -qx 1.0.0 /data/claude-home/stub-version"
+echo '{"auto_accept":false}' | docker exec -i "$NAME" sh -c 'cat >/data/options.json'
+docker restart -t 40 "$NAME" >/dev/null
+check "turning auto-accept off locks it again" wait_for rules '.permissions.disableAutoMode == "disable" and (.permissions.ask | length) == 5 and .model == null'
+check "and starts asking first again" wait_for in_c sh -c 'tail -1 /data/claude-home/starts | grep -q -- "--permission-mode default"'
 [[ $fail == 0 ]] || docker logs "$NAME" 2>&1 | tail -30
 exit $fail
