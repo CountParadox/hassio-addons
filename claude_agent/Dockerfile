@@ -22,9 +22,10 @@ RUN case "$(uname -m)" in \
 RUN useradd --uid 1000 --user-group --no-create-home --home-dir /data/claude-home \
       --shell /bin/bash agent
 
-# Rules Claude cannot change: this folder belongs to root.
+# Rules Claude cannot change: this folder belongs to root. run.sh rebuilds
+# managed-settings.json from the copy in /etc/agent and the add-on's options.
 COPY etc/managed-settings.json etc/CLAUDE.md /etc/claude-code/
-COPY etc/nginx.conf.template etc/tmux.conf /etc/agent/
+COPY etc/managed-settings.json etc/nginx.conf.template etc/tmux.conf /etc/agent/
 COPY bin/ /usr/local/bin/
 COPY run.sh /run.sh
 RUN chmod 755 /run.sh /usr/local/bin/ha-api /usr/local/bin/panel.sh /usr/local/bin/agent-loop.sh \

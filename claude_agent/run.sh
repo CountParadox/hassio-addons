@@ -14,7 +14,33 @@ option() { jq -r --arg k "$1" --arg d "$2" '.[$k] // $d' "$OPTIONS" 2>/dev/null 
 SESSION_NAME="$(option session_name home)"
 MAX_SESSIONS="$(option max_sessions 1)"
 MAX_MEMORY_MB="$(option max_memory_mb 1536)"
+AUTO_UPDATE=true
+# Not option(): jq's // would turn a false into the default.
+[[ "$(jq -r .auto_update "$OPTIONS" 2>/dev/null)" == false ]] && AUTO_UPDATE=false
 export SESSION_NAME MAX_SESSIONS
+
+# --- Rules Claude cannot change, rebuilt from the options on every start -------
+# Anything other than a clear true/false in the options keeps the stricter rule.
+RULES=/etc/claude-code/managed-settings.json
+[[ -s "$OPTIONS" ]] || OPTIONS=/dev/null
+jq --slurpfile options "$OPTIONS" '($options[0] // {}) as $o
+  | if $o.auto_accept == true
+    then .permissions.defaultMode = "auto" | del(.permissions.disableAutoMode) else . end
+  | if $o.confirm_changes == false then .permissions.ask = [] else . end
+  | .permissions.allow += [($o.allow_commands // [])[] | "Bash(\(.))"]
+  | if ($o.model // "default") != "default" then .model = $o.model else . end
+  | if ($o.effort // "default") != "default" then .effortLevel = $o.effort else . end
+' /etc/agent/managed-settings.json >"$RULES.new"
+chmod 644 "$RULES.new"
+mv "$RULES.new" "$RULES"
+PERMISSION_MODE="$(jq -r .permissions.defaultMode "$RULES")"
+export PERMISSION_MODE
+if [[ "$PERMISSION_MODE" == auto ]]; then
+  log "Auto-accept is ON: Claude acts without asking first."
+else
+  log "Auto-accept is off: Claude asks first."
+fi
+[[ "$AUTO_UPDATE" == true ]] || export DISABLE_AUTOUPDATER=1
 
 # Not root, no way to become root, and one capability: raw sockets for scanning.
 as_agent() {
@@ -102,7 +128,7 @@ while true; do
   fi
 
   # Once a day: update Claude Code, and switch to it after an hour without activity.
-  if ((SECONDS - last_update >= UPDATE_SECONDS)); then
+  if [[ "$AUTO_UPDATE" == true ]] && ((SECONDS - last_update >= UPDATE_SECONDS)); then
     last_update=$SECONDS
     as_agent timeout 300 claude update >/dev/null 2>&1 || log "Claude Code update check failed"
   fi

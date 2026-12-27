@@ -30,7 +30,7 @@ while true; do
   claude --version >/run/agent/version 2>/dev/null
   echo "running" >/run/agent/state
   started=$SECONDS
-  claude remote-control --capacity "$MAX_SESSIONS" --permission-mode default \
+  claude remote-control --capacity "$MAX_SESSIONS" --permission-mode "$PERMISSION_MODE" \
     --remote-control-session-name-prefix "$SESSION_NAME"
   echo "stopped" >/run/agent/state
   if ((SECONDS - started < 60)); then
