@@ -59,6 +59,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the Folio add-on
         run: docker build --pull -t folio-addon-test folio
+      - name: Test photo details, who can see them, and upgrading an older library
+        run: docker run --rm -e FOLIO_ROOT=/app -v "$PWD/folio/tests:/tests:ro" folio-addon-test python /tests/details_test.py
       - name: Check that Folio launches and shows photos
         run: |
           mkdir -p "$RUNNER_TEMP/fdata" "$RUNNER_TEMP/fphotos/Studio"

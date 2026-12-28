@@ -53,6 +53,18 @@ Leave `smb_share` empty and copy photos into the `media` Samba share under `foli
 
 Mounting an SMB share from inside an add-on needs the `SYS_ADMIN` and `DAC_READ_SEARCH` capabilities, with AppArmor turned off (the default profile blocks mounting). That's why Home Assistant shows a lower security rating. The add-on has no access to the Home Assistant API, the Docker API or the host network. If you'd rather not grant these permissions, use Option 2 or 3 above; Folio works the same way.
 
+## Photo details in the info panel
+
+The ⓘ button on an open photo (or the `i` key) shows and hides its details. Besides your title, caption, credits and tags, that includes what the camera saved in the file:
+
+- **Camera and lens**, or “Scanned with …” for film scans that name the scanner
+- **Exposure:** focal length, aperture, shutter speed, ISO, and exposure compensation if any was set
+- **Original file:** dimensions, megapixels, size and type of the file in your photos folder. Visitors look at a smaller copy, and downloads can differ a little in size.
+
+Anything a file doesn't have is left out, so an edited copy exported without camera data shows only the *Original file* line. Details appear for a photo exactly where the photo itself can be opened: private, hidden and 18+ photos keep theirs back until then.
+
+Folio reads only the fields listed here. Location, serial numbers, and owner and artist names are never stored or shown. After updating from a version before 1.4.0, details for photos already in your library appear within a few minutes; a large library on a slow share takes longer.
+
 ## Private photos and a password for the site
 
 Under **Settings → Private viewing**, set a visitor password. Then:

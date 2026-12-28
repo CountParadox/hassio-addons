@@ -1,6 +1,7 @@
 """Folder scanning and image derivatives (thumbnails, display size, blurred previews, watermarks)."""
 import hashlib
 import io
+import json
 import logging
 import threading
 import time
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-from . import db, storage
+from . import db, details, storage
 from .config import CACHE_DIR, IMAGE_EXTS, PHOTOS_DIR, SCAN_INTERVAL, TRASH_DIR_NAME
 
 log = logging.getLogger("folio.media")
@@ -43,14 +44,15 @@ def iter_images():
             yield p, rel.as_posix()
 
 
-def read_info(path: Path) -> tuple[int, int, str]:
-    """Width/height (after EXIF rotation) and the capture date if the camera recorded one."""
+def read_info(path: Path) -> tuple[int, int, str, str]:
+    """Width/height (after EXIF rotation), the capture date if the camera recorded one, and camera details (JSON)."""
     with Image.open(path) as im:
         exif = im.getexif()
         w, h = im.size
         if exif.get(0x0112) in (5, 6, 7, 8):  # rotated 90/270
             w, h = h, w
         raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)
+        camera = json.dumps(details.read(exif))
     date = ""
     if raw:
         try:
@@ -59,7 +61,7 @@ def read_info(path: Path) -> tuple[int, int, str]:
             pass
     if not date:
         date = datetime.fromtimestamp(path.stat().st_mtime).replace(microsecond=0).isoformat()
-    return w, h, date
+    return w, h, date, camera
 
 
 def album_for(conn, rel: str) -> int | None:
@@ -112,13 +114,13 @@ def _scan() -> dict:
                         conn.execute("UPDATE photos SET missing=0 WHERE id=?", (row["id"],))
                 continue
             digest = file_hash(path)
-            w, h, date = read_info(path)
+            w, h, date, camera = read_info(path)
             with db.write() as conn:
                 aid = album_for(conn, rel)
                 if row:  # same path, file contents changed
                     conn.execute(
-                        "UPDATE photos SET hash=?, size=?, mtime=?, width=?, height=?, missing=0 WHERE id=?",
-                        (digest, st.st_size, st.st_mtime, w, h, row["id"]))
+                        "UPDATE photos SET hash=?, size=?, mtime=?, width=?, height=?, exif=?, missing=0 WHERE id=?",
+                        (digest, st.st_size, st.st_mtime, w, h, camera, row["id"]))
                     stats["updated"] += 1
                     new_ids.append(row["id"])
                     continue
@@ -135,10 +137,10 @@ def _scan() -> dict:
                     stats["moved"] += 1
                     continue
                 pid = conn.execute(
-                    "INSERT INTO photos(path, hash, size, mtime, width, height, album_id, nsfw, hidden, date) "
-                    "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO photos(path, hash, size, mtime, width, height, album_id, nsfw, hidden, date, exif) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                     (rel, digest, st.st_size, st.st_mtime, w, h, aid,
-                     1 if is_nsfw_path(rel) else 0, 1 if settings["new_hidden"] == "1" else 0, date),
+                     1 if is_nsfw_path(rel) else 0, 1 if settings["new_hidden"] == "1" else 0, date, camera),
                 ).lastrowid
                 stats["added"] += 1
                 new_ids.append(pid)
@@ -172,6 +174,42 @@ def _scan() -> dict:
     if any(stats.values()):
         log.info("Scan: %s", stats)
     return stats
+
+
+_details_lock = threading.Lock()
+
+
+def fill_details():
+    """Read camera details for photos added before Folio stored them. Runs in its own thread after a scan;
+    it only ever writes the exif column, and anything it can't reach now is tried again next time."""
+    if not _details_lock.acquire(blocking=False):
+        return
+    try:
+        with db.db() as conn:
+            rows = conn.execute("SELECT id, path, hash FROM photos WHERE exif IS NULL AND missing=0").fetchall()
+        filled = 0
+        for i in range(0, len(rows), 50):
+            done = []
+            for r in rows[i:i + 50]:
+                try:
+                    with Image.open(PHOTOS_DIR / r["path"]) as im:
+                        found = details.read(im.getexif())
+                except OSError as e:
+                    if e.errno is not None:  # the file or the share is away, rather than a damaged image
+                        continue
+                    found = {}
+                except Exception:
+                    found = {}
+                done.append((json.dumps(found), r["id"], r["hash"]))
+            with db.write() as conn:
+                conn.executemany("UPDATE photos SET exif=? WHERE id=? AND hash=? AND exif IS NULL", done)
+            filled += len(done)
+            if not done and not storage.probe()[0]:
+                return
+        if filled:
+            log.info("Read the camera details of %d photos already in the library", filled)
+    finally:
+        _details_lock.release()
 
 
 def prewarm(ids: list[int]):
@@ -225,6 +263,8 @@ def scanner_loop():
         ok = True
         try:
             ok = check_and_scan()
+            if ok:
+                threading.Thread(target=fill_details, daemon=True).start()
             if ok and time.time() - last_clean > 6 * 3600:
                 clean_cache()
                 last_clean = time.time()
