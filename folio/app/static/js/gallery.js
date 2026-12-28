@@ -308,9 +308,10 @@
     const dl = $("#v-download");
     if (it.download) { dl.href = it.download; dl.hidden = false; } else dl.hidden = true;
     renderMeta(it);
+    loadDetails(it);
     if (!isShare) history.replaceState(history.state, "", `/p/${it.id}`);
     // preload neighbours
-    for (const j of [i + 1, i - 1]) if (list[j] && !locked(list[j])) new Image().src = list[j].large;
+    for (const j of [i + 1, i - 1]) if (list[j] && !locked(list[j])) { new Image().src = list[j].large; loadDetails(list[j]); }
     if (list === state.items && i >= list.length - 4) loadMore();
   }
   function updateNav() {
@@ -347,7 +348,29 @@
         el("a", { class: "chip", href: `/tag/${t.slug}`, onclick: (e) => filterFromViewer(e, { tag: t.slug, tag_label: t.name }) }, `#${t.name}`));
     }
     if (row.childElementCount) kids.push(row);
+    const d = it.details;
+    if (d) {
+      const line = (vals, label) => vals.length && el("div", { class: "tech-line" },
+        label && el("span", { class: "role" }, label), vals.map((v) => el("span", {}, v)));
+      const lines = [line(d.gear), line(d.exposure), line(d.original, "Original file")].filter(Boolean);
+      if (lines.length) kids.push(el("div", { class: "tech" }, lines));
+    }
     meta.replaceChildren(...kids);
+  }
+  // Camera, exposure and file details come separately, because the server only gives them out
+  // for photos this visitor may open (not for blurred 18+ ones in the feed, for example).
+  async function loadDetails(it) {
+    if (it.details || it.detailsLoading) return;
+    it.detailsLoading = true;
+    try {
+      const r = await fetch(`/api/photo/${it.id}/details` + (isShare ? `?s=${encodeURIComponent(boot.token)}` : ""),
+        { credentials: "same-origin" });
+      if (r.ok) {
+        it.details = await r.json();
+        if (!viewer.hidden && state.list[state.idx].id === it.id) renderMeta(it);
+      }
+    } catch { /* the photo still shows without them; tried again next time it's opened */ }
+    it.detailsLoading = false;
   }
   function filterFromViewer(e, f) {
     e.preventDefault();

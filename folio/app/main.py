@@ -23,7 +23,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from PIL import Image
 from starlette.background import BackgroundTask
 
-from . import db, media, storage
+from . import db, details, media, storage
 from .config import ADMIN_PASSWORD, DATA_DIR, IMAGE_EXTS, PHOTOS_DIR, SECRET_KEY, TRASH_DIR_NAME
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -94,8 +94,8 @@ async def maintenance(request: Request, call_next):
     return await call_next(request)
 
 
-# Paths that stay open when the whole site is locked. Images and share links check access themselves.
-LOCK_EXEMPT = MAINTENANCE_EXEMPT + ("/unlock", "/s/", "/api/share/", "/img/")
+# Paths that stay open when the whole site is locked. Images, photo details and share links check access themselves.
+LOCK_EXEMPT = MAINTENANCE_EXEMPT + ("/unlock", "/s/", "/api/share/", "/api/photo/", "/img/")
 
 
 @app.middleware("http")
@@ -463,24 +463,37 @@ def photo_in_share(share_id: int, pid: int) -> bool:
         return conn.execute("SELECT 1 FROM share_photos WHERE share_id=? AND photo_id=?", (share_id, pid)).fetchone() is not None
 
 
-@app.get("/img/{pid}/{variant}")
-def image(request: Request, pid: int, variant: str, s: str = ""):
-    if variant not in ("thumb", "large", "blur", "og"):
-        raise HTTPException(404)
+def viewable_photo(request: Request, pid: int, token: str, settings: dict, blurred: bool = False):
+    """The photo, if this visitor may see it (hidden, private, 18+, locked site, share links); refuses otherwise."""
     with db.db() as conn:
         row = conn.execute("SELECT * FROM photos WHERE id=? AND missing=0", (pid,)).fetchone()
     if not row:
         raise HTTPException(404)
     admin = is_admin(request)
-    share = share_for_request(request, s)
+    share = share_for_request(request, token)
     shared = bool(share and photo_in_share(share["id"], pid))
-    settings = db.get_settings()
     if row["hidden"] and not (admin or shared):
         raise HTTPException(404)
     if (row["private"] or site_locked(settings)) and not (shared or unlocked(request, settings)):
         raise HTTPException(404 if row["private"] else 401)
-    if row["nsfw"] and variant != "blur" and not (admin or shared or age_ok(request)):
+    if row["nsfw"] and not blurred and not (admin or shared or age_ok(request)):
         raise HTTPException(403, "Age confirmation required")
+    return row
+
+
+@app.get("/api/photo/{pid}/details")
+def photo_details(request: Request, pid: int, s: str = ""):
+    """Camera, exposure and file details for the info panel, under the same rules as the photo itself."""
+    row = viewable_photo(request, pid, s, db.get_settings())
+    return JSONResponse(details.describe(row), headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/img/{pid}/{variant}")
+def image(request: Request, pid: int, variant: str, s: str = ""):
+    if variant not in ("thumb", "large", "blur", "og"):
+        raise HTTPException(404)
+    settings = db.get_settings()
+    row = viewable_photo(request, pid, s, settings, blurred=variant == "blur")
     if settings["hotlink_protect"] == "1" and variant in ("thumb", "large"):
         ref = request.headers.get("referer")
         if ref and urlparse(ref).netloc not in ("", request.headers.get("host", "")):

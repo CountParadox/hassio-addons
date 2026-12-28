@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS photos(
     pinned INTEGER NOT NULL DEFAULT 0,
     date TEXT NOT NULL DEFAULT '',
     added_at TEXT NOT NULL DEFAULT (datetime('now')),
-    missing INTEGER NOT NULL DEFAULT 0
+    missing INTEGER NOT NULL DEFAULT 0,
+    exif TEXT  -- camera details as JSON (see details.py); NULL until the file has been read for them
 );
 CREATE INDEX IF NOT EXISTS photos_hash ON photos(hash);
 CREATE INDEX IF NOT EXISTS photos_feed ON photos(pinned, date);
@@ -117,6 +118,8 @@ def init():
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(photos)")}
         if "private" not in cols:
             conn.execute("ALTER TABLE photos ADD COLUMN private INTEGER NOT NULL DEFAULT 0")
+        if "exif" not in cols:
+            conn.execute("ALTER TABLE photos ADD COLUMN exif TEXT")
 
 
 def slugify(text: str) -> str:

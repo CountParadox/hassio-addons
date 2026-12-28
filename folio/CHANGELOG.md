@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- The info panel on each photo now also shows the camera, lens, focal length, aperture, shutter speed, ISO and exposure compensation, plus the original file's dimensions, megapixels, size and type. It works on the site and in share links.
+- Photos already in your library get their details filled in after the update, in the background. Captions, tags, and hidden, private and 18+ settings aren't touched.
+- Location, serial numbers, and owner and artist names are never stored or shown, and downloads still have all of that removed.
+
 ## 1.3.0
 
 - Private photos: a new *Private* flag, shown only to visitors who enter the visitor password (set it in **Settings → Private viewing**).

@@ -182,6 +182,10 @@ body.viewing { overflow: hidden; }
 .credit .more { color: var(--muted); margin-left: 8px; font-size: 13px; }
 .meta-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
 .meta-row .date { color: var(--muted); font-size: 12px; margin-right: 4px; }
+.tech { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.tech-line { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 14px; }
+.tech-line .role { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; align-self: center; }
+.tech-line span { min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- modal ---------- */
 .modal {
